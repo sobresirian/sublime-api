@@ -385,7 +385,7 @@ async function track(request, env) {
     const b = JSON.parse(raw + decoder.decode());
     if (!kinds.has(b?.event_name)) return reply2({ error: "El evento no est\xE1 permitido desde la web." }, 403);
     if (typeof b.event_id !== "string" || !/^[A-Za-z0-9_:-]{8,100}$/.test(b.event_id)) return reply2({ error: "Identificador inv\xE1lido." }, 400);
-    const event = { event_name: b.event_name, event_id: b.event_id, event_time: Math.floor(Date.now() / 1e3), action_source: "website" };
+    const event = { event_name: b.event_name, event_id: b.event_id, event_time: Math.floor(Date.now() / 1e3), action_source: "website", event_source_url: "https://sublime-perfumeria.pages.dev/tienda" };
     if (["InitiateCheckout", "Lead"].includes(b.event_name)) {
       const id = b.event_id.split(":")[0];
       if (!/^cw_[a-f0-9]{64}$/.test(id) || b.event_id !== id + ":" + b.event_name) return reply2({ error: "ID" }, 400);
@@ -393,7 +393,7 @@ async function track(request, env) {
       if (!order || order.total !== b.value || { "US$": "USD", "Gs.": "PYG", ARS: "ARS" }[order.moneda] !== b.currency) return reply2({ error: "Pedido" }, 403);
       event.custom_data = { value: b.value, currency: b.currency, content_type: "product" };
       if (b.event_name === "Lead") event.custom_data.content_name = "Solicitud pedido WhatsApp";
-      else event.custom_data.content_ids = (await env.DB.prepare("SELECT producto_id FROM pedido_items WHERE pedido_id=? ORDER BY producto_id").bind(id).all()).results.map((i) => String(i.producto_id));
+      event.custom_data.content_ids = (await env.DB.prepare("SELECT producto_id FROM pedido_items WHERE pedido_id=? ORDER BY producto_id").bind(id).all()).results.map((i) => String(i.producto_id));
     } else if (b.event_name !== "PageView") {
       if (!Array.isArray(b.content_ids) || b.content_ids.length !== 1 || !sku(b.content_ids[0]) || !Array.isArray(b.contents) || b.contents.length !== 1 || b.content_type !== "product" || !["USD", "ARS", "PYG"].includes(b.currency) || !amount(b.value)) return reply2({ error: "Contenido inv\xE1lido." }, 400);
       const item = b.contents[0];
@@ -428,7 +428,7 @@ async function track(request, env) {
     });
     const result = await mres.json();
     const accepted = mres.ok && !result.error && result.events_received === 1;
-    return reply2({ meta_status: mres.status, event_id: event.event_id, accepted }, accepted ? 200 : 502);
+    return reply2({ meta_status: mres.status, event_id: event.event_id, accepted, ...!accepted && Number.isInteger(result.error?.code) ? { meta_error_code: result.error.code } : {} }, accepted ? 200 : 502);
   } catch (e) {
     return reply2({ error: "Evento no confirmado" }, 502);
   }
