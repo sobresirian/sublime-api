@@ -1,5 +1,6 @@
 name = "sublime-api"
-main = "worker.js"
+main = "dist/catalogo.mjs"
+no_bundle = true
 compatibility_date = "2026-09-20"
 
 [[d1_databases]]
